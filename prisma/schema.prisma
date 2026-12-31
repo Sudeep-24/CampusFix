@@ -1,0 +1,345 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  STAFF
+  ADMIN
+}
+
+enum IssueStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  AWAITING_VERIFICATION
+  RESOLVED
+  REOPENED
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum UrgencyLevel {
+  LOW
+  MEDIUM
+  HIGH
+  EMERGENCY
+}
+
+enum PhotoType {
+  ISSUE
+  RESOLUTION
+}
+
+enum NotificationType {
+  ASSIGNMENT
+  STATUS_CHANGE
+  RESOLUTION_SUBMITTED
+  RESOLVED
+  REOPENED
+  GENERAL
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(STUDENT)
+  department    String?
+  studentId     String?
+  phone         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts            Account[]
+  sessions            Session[]
+  reportedIssues      Issue[]              @relation("ReportedIssues")
+  votes               IssueVote[]
+  assignmentsMade     Assignment[]         @relation("AssignedBy")
+  assignmentsReceived Assignment[]         @relation("AssignedTo")
+  statusChanges       StatusHistory[]
+  workNotes           WorkNote[]
+  notifications       Notification[]
+  feedbacks           ResolutionFeedback[]
+  preference          UserPreference?
+
+  @@index([role])
+  @@index([email])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Campus {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  city        String
+  country     String   @default("India")
+  latitude    Float
+  longitude   Float
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  buildings   Building[]
+  issues      Issue[]
+}
+
+model Building {
+  id          String   @id @default(cuid())
+  campusId    String
+  code        String
+  name        String
+  type        String   @default("Academic")
+  floors      Int      @default(4)
+  latitude    Float
+  longitude   Float
+  description String?
+  isSample    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campus      Campus   @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  issues      Issue[]
+
+  @@unique([campusId, code])
+  @@index([campusId])
+}
+
+model Category {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  name             String
+  description      String?
+  icon             String   @default("Wrench")
+  color            String   @default("#14b8a6")
+  impactWeight     Int      @default(2)
+  defaultSlaHours  Int      @default(48)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  issues           Issue[]
+}
+
+model Issue {
+  id                String        @id @default(cuid())
+  ticketNumber      String        @unique
+  title             String
+  description       String        @db.Text
+  originalLanguage  String        @default("en")
+  campusId          String
+  buildingId        String
+  categoryId        String
+  reporterId        String
+  floor             String?
+  locationDetail    String?
+  latitude          Float?
+  longitude         Float?
+  status            IssueStatus   @default(SUBMITTED)
+  urgency           UrgencyLevel  @default(MEDIUM)
+  priority          PriorityLevel @default(MEDIUM)
+  priorityScore     Int           @default(40)
+  priorityReasons   String[]      @default([])
+  supporterCount    Int           @default(0)
+  isImmediateDanger Boolean       @default(false)
+  resolvedAt        DateTime?
+  verifiedAt        DateTime?
+  reopenedCount     Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  campus            Campus              @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  building          Building            @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  category          Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  reporter          User                @relation("ReportedIssues", fields: [reporterId], references: [id], onDelete: Cascade)
+  photos            IssuePhoto[]
+  votes             IssueVote[]
+  assignments       Assignment[]
+  statusHistory     StatusHistory[]
+  workNotes         WorkNote[]
+  notifications     Notification[]
+  feedbacks         ResolutionFeedback[]
+
+  @@index([campusId, status])
+  @@index([buildingId])
+  @@index([categoryId])
+  @@index([reporterId])
+  @@index([priority, status])
+  @@index([createdAt])
+}
+
+model IssuePhoto {
+  id         String    @id @default(cuid())
+  issueId    String
+  url        String
+  publicId   String?
+  type       PhotoType @default(ISSUE)
+  caption    String?
+  uploadedBy String?
+  createdAt  DateTime  @default(now())
+
+  issue      Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+}
+
+model IssueVote {
+  id        String   @id @default(cuid())
+  issueId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issueId, userId])
+  @@index([issueId])
+  @@index([userId])
+}
+
+model Assignment {
+  id           String   @id @default(cuid())
+  issueId      String
+  staffId      String
+  assignedById String
+  note         String?
+  isActive     Boolean  @default(true)
+  assignedAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  issue        Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  staff        User     @relation("AssignedTo", fields: [staffId], references: [id], onDelete: Cascade)
+  assignedBy   User     @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Cascade)
+
+  @@index([issueId, isActive])
+  @@index([staffId, isActive])
+}
+
+model StatusHistory {
+  id          String       @id @default(cuid())
+  issueId     String
+  changedById String?
+  fromStatus  IssueStatus?
+  toStatus    IssueStatus
+  note        String?
+  createdAt   DateTime     @default(now())
+
+  issue       Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([issueId, createdAt])
+}
+
+model WorkNote {
+  id         String   @id @default(cuid())
+  issueId    String
+  authorId   String
+  content    String   @db.Text
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  issue      Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  issueId   String?
+  type      NotificationType @default(GENERAL)
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issue     Issue?           @relation(fields: [issueId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+model ResolutionFeedback {
+  id        String   @id @default(cuid())
+  issueId   String
+  userId    String
+  rating    Int
+  comment   String?
+  resolved  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issueId, userId])
+  @@index([issueId])
+}
+
+model UserPreference {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  language             String   @default("en")
+  voiceLanguage        String   @default("en-IN")
+  theme                String   @default("system")
+  emailNotifications   Boolean  @default(true)
+  readAloudEnabled     Boolean  @default(true)
+  defaultCampusId      String?
+  updatedAt            DateTime @updatedAt
+
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

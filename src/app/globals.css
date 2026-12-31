@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  --canvas: #f2f4f7;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --sidebar: #0b1628;
+  --sidebar-hover: #13223b;
+  --border: #e4e8ef;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --accent-teal: #0d9488;
+  --accent-emerald: #059669;
+}
+
+.dark {
+  --canvas: #080f1d;
+  --surface: #0f1a2e;
+  --surface-muted: #14223a;
+  --sidebar: #060d18;
+  --sidebar-hover: #101f36;
+  --border: #1d2c44;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Restrained custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 148, 136, 0.5);
+}
+
+/* Clean Leaflet styling in light & dark mode */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+}
+.leaflet-control-zoom {
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+.leaflet-control-zoom a {
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  color: #0f172a !important;
+  font-size: 14px !important;
+}
+.dark .leaflet-control-zoom a {
+  background-color: #0f1a2e !important;
+  color: #e2e8f0 !important;
+  border-color: #1d2c44 !important;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 28px -8px rgba(11, 22, 40, 0.2);
+}
+.dark .leaflet-tile-pane {
+  filter: brightness(0.8) contrast(1.06) saturate(0.75);
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.animate-pulse-soft {
+  animation: pulseSoft 2s ease-in-out infinite;
+}
